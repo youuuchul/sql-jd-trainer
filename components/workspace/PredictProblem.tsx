@@ -36,6 +36,25 @@ export const parsePredictAnswer = (text: string): Cell[][] =>
       }),
     );
 
+const cellText = (v: Cell) => (v === null ? "NULL" : String(v));
+
+/**
+ * 입력 칸의 흐린 예시. 입력 데이터를 그대로 옮기는 컬럼은 값을 보이고, 예측할 칸은 ? 로 둔다. 앞 두 줄만 보인다.
+ *
+ * Args:
+ *   input: 문제의 입력 데이터.
+ *   expected: 정답 결과.
+ */
+export const predictPlaceholder = (input: { columns: string[]; rows: Cell[][] }, expected: { columns: string[]; rows: Cell[][] }): string => {
+  const copied = expected.columns.map((c, k) => {
+    const j = input.columns.indexOf(c);
+    return j >= 0 && input.rows.length === expected.rows.length && expected.rows.every((r, i) => cellText(r[k]) === cellText(input.rows[i][j]));
+  });
+  const shown = Math.min(2, expected.rows.length);
+  const lines = expected.rows.slice(0, shown).map((r) => r.map((v, k) => (copied[k] ? cellText(v) : "?")).join(", "));
+  return [...lines, ...(expected.rows.length > shown ? ["…"] : [])].join("\n");
+};
+
 export function PredictProblem({ problem, dialect, onDialectChange, status, execute, mode, onGraded }: PredictProblemProps) {
   const [, update] = useProblemProgress(problem.id);
   const store = useProgressStore();
@@ -99,6 +118,7 @@ export function PredictProblem({ problem, dialect, onDialectChange, status, exec
           }}
           rows={Math.max(4, expected.rows.length + 1)}
           spellCheck={false}
+          placeholder={predictPlaceholder(problem.input, expected)}
           aria-label="예상 결과"
           className="w-full rounded-xl bg-code-bg px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-code-fg ring-1 ring-line-2 outline-none ring-inset focus:ring-2 focus:ring-accent"
         />
