@@ -319,12 +319,13 @@ export const SyntaxRefSchema = z.object({
 });
 export type SyntaxRef = z.infer<typeof SyntaxRefSchema>;
 
-export const SKILL_SHELVES = ["pattern", "function", "basics"] as const;
+/** 유형 탭 선반. 쉬운 단계부터: 모든 쿼리의 뼈대 → 윈도우·날짜 같은 심화 함수 → 여러 문법을 엮는 분석 패턴 */
+export const SKILL_SHELVES = ["basics", "function", "pattern"] as const;
 export type SkillShelf = (typeof SKILL_SHELVES)[number];
 export const SKILL_SHELF_LABEL: Record<SkillShelf, string> = {
-  pattern: "패턴",
-  function: "함수",
-  basics: "기초 문법",
+  basics: "쿼리 기본",
+  function: "심화 함수",
+  pattern: "분석 패턴",
 };
 
 /** 유형 탭의 묶음. 문제는 problem.skills 로, 카드는 syntax(SyntaxRef.id)로 이어진다 */

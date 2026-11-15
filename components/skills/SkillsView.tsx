@@ -7,7 +7,7 @@ import { useProgressStore } from "@/lib/progress";
 import { useSkillStore, type SkillView } from "@/lib/skills";
 import { SHELF_CLASS } from "./shelf";
 
-/** 유형 탭: 선반(패턴·함수·기초 문법)별 유형 타일. 문제가 없는 유형은 그리지 않는다 */
+/** 유형 탭: 선반(쿼리 기본·심화 함수·분석 패턴)별 유형 타일. 문제가 없는 유형은 그리지 않는다 */
 export function SkillsView({ skills }: { skills: SkillView[] }) {
   const progress = useProgressStore();
   const reviews = useSkillStore();

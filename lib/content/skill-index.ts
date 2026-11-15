@@ -10,7 +10,7 @@ const DIFF_RANK: Record<Difficulty, number> = { basic: 0, intermediate: 1, advan
  * 유형 탭용 요약. 잠긴 스키마의 문제는 넣지 않는다. 문제는 쉬운 것부터, 같은 난이도에서는 이 유형이 대표 유형인 문제부터 정렬한다.
  *
  * Returns:
- *   선반(패턴 → 함수 → 기초 문법)과 order 순의 유형 목록.
+ *   order 순의 유형 목록. 선반 순서(쿼리 기본 → 심화 함수 → 분석 패턴)는 화면이 SKILL_SHELVES 로 정한다.
  */
 export const listSkillViews = async (): Promise<SkillView[]> => {
   const [skills, problems, schemas, decks] = await Promise.all([listSkills(), listProblemMeta(), listSchemaMeta(), listDecks()]);
