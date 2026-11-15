@@ -7,8 +7,8 @@ export function CauseLabel({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex h-6 shrink-0 items-center rounded-[7px] bg-note px-[9px] text-[12.5px] font-bold whitespace-nowrap text-[#3e3000]">{children}</span>;
 }
 
-/** scope: 기본 검사가 아닌 곳(변수 바꿔 실행·두 번 실행)에서 틀렸을 때 그 검사 이름 */
-export function GradeBanner({ cmp, diagnoses, ms, scope }: { cmp: CompareResult; diagnoses: Diagnosis[]; ms: number; scope?: string }) {
+/** scope: 기본 검사가 아닌 곳(변수 바꿔 실행·두 번 실행)에서 틀렸을 때 그 검사 이름. action: 정답일 때 오른쪽 버튼 */
+export function GradeBanner({ cmp, diagnoses, ms, scope, action }: { cmp: CompareResult; diagnoses: Diagnosis[]; ms: number; scope?: string; action?: React.ReactNode }) {
   if (cmp.pass) {
     return (
       <div className="rounded-2xl bg-pass-soft px-4 py-3.5 ring-[1.5px] ring-pass/30 ring-inset">
@@ -16,6 +16,7 @@ export function GradeBanner({ cmp, diagnoses, ms, scope }: { cmp: CompareResult;
           <Icon name="ccircle" size={20} className="text-pass" />
           <b className="text-[15px] font-extrabold text-pass-ink">정답</b>
           {ms > 0 && <span className="font-mono text-[12.5px]">{ms}ms</span>}
+          {action && <span className="ml-auto">{action}</span>}
         </div>
         <p className="mt-1.5 text-[13.5px] font-medium text-fg-2">기대 결과와 일치합니다.</p>
       </div>

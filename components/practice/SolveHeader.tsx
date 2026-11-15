@@ -23,6 +23,20 @@ export interface SetNav {
 
 const backOf = (nav?: SetNav) => (nav ? (nav.back ?? `/sets/${nav.setId}`) : "/practice");
 const hrefOf = (nav: SetNav, id: string) => `/problems/${id}${nav.query ?? ""}`;
+
+/** 정답 뒤 이어 갈 곳: 세트 안 다음 문제, 마지막 문제면 목록 */
+export function NextAction({ nav }: { nav: SetNav }) {
+  const next = nav.index < nav.items.length - 1 ? nav.items[nav.index + 1] : null;
+  return next ? (
+    <Button href={hrefOf(nav, next.id)} size="xs">
+      다음 문제
+    </Button>
+  ) : (
+    <Button href={backOf(nav)} tone="ghost" size="xs">
+      목록으로
+    </Button>
+  );
+}
 const kickerOf = (nav: SetNav) => nav.label ?? CAT_SHORT[nav.category];
 
 /** 뒤로 버튼의 접근성 이름은 실제 목적지를 따른다 */

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CodeBlock, Explanation } from "@/components/practice/Explanation";
-import { SolveTopDesktop, SolveTopMobile, type SetNav } from "@/components/practice/SolveHeader";
+import { NextAction, SolveTopDesktop, SolveTopMobile, type SetNav } from "@/components/practice/SolveHeader";
 import { UTabs, type UTabItem } from "@/components/practice/UTabs";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
@@ -315,7 +315,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
     <>
       {run.error && <pre className={ERROR_BOX}>{run.error}</pre>}
       {run.error && run.script && <div className="overflow-hidden rounded-[14px] bg-surface ring-1 ring-line ring-inset"><StatementLogGrid log={run.script.log} /></div>}
-      {run.cmp && run.result && <GradeBanner cmp={run.cmp} diagnoses={run.diagnoses ?? []} ms={run.result.ms} scope={run.script?.failedAt ?? undefined} />}
+      {run.cmp && run.result && <GradeBanner cmp={run.cmp} diagnoses={run.diagnoses ?? []} ms={run.result.ms} scope={run.script?.failedAt ?? undefined} action={mode === "practice" && nav ? <NextAction nav={nav} /> : undefined} />}
       {run.script?.headSwapped && <p className="px-1 text-[12.5px] font-medium text-muted">채점은 문제의 변수 설정으로 다시 실행한 결과입니다.</p>}
       {run.result &&
         (desktop ? (
