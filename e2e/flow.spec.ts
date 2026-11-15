@@ -250,24 +250,81 @@ test("모의 시험(잠긴 세트): 잠금 해제, 시작, 타이머, 문제 이
   await expect(page.getByText(new RegExp(`${mock.problems.length}문제 중 1문제 정답`))).toBeVisible();
 });
 
-test("출력 예측: 예상 결과 입력 채점과 실행 확인", async ({ page }) => {
+/** 출력 예측 칸에 값을 채운다. 칸 이름은 "컬럼 n행" */
+const fillPredict = async (page: Page, values: Record<string, string>) => {
+  for (const [label, v] of Object.entries(values)) await page.getByRole("textbox", { name: label, exact: true }).fill(v);
+};
+
+test("출력 예측: 표 칸에 값·계산식을 적어 채점, 정답 뒤 해설과 실행 확인, 새로고침 후 남는다", async ({ page }) => {
   const p = problem("ba-09-predict-order-counts");
   await page.goto("/sets/basics-02-aggregate-group");
   await page.locator(`a[href="/problems/${p.id}"]`).click();
   await expect(page).toHaveURL(new RegExp(`/problems/${p.id}`));
   await expect(page.getByText("출력 예측").first()).toBeVisible();
   await expect(page.getByText(p.input!.title, { exact: true }).first()).toBeVisible();
-  const box = page.getByRole("textbox", { name: "예상 결과" });
-  await box.fill("1, 2, 3, 4, 5, 6, 7");
-  await page.getByRole("button", { name: "채점" }).click();
+  const [row] = p.expected!.rows;
+  const cols = p.expected!.columns;
+  const grade = page.getByRole("button", { name: "채점" });
+  await expect(grade).toBeDisabled();
+  await fillPredict(page, Object.fromEntries(cols.map((c) => [`${c} 1행`, "1"])));
+  await grade.click();
   await expect(page.getByText("오답", { exact: true })).toBeVisible();
-  await box.fill(p.expected!.rows.map((r) => r.join(", ")).join("\n"));
-  await page.getByRole("button", { name: "채점" }).click();
+  // 계산식은 계산한 값으로 채점하고, 깨진 식은 채점을 막는다
+  await fillPredict(page, { [`${cols[0]} 1행`]: "1+" });
+  await expect(page.getByText("식 확인")).toBeVisible();
+  await expect(grade).toBeDisabled();
+  await fillPredict(page, { [`${cols[0]} 1행`]: `${Number(row[0]) - 1}+1`, ...Object.fromEntries(cols.slice(1).map((c, k) => [`${c} 1행`, String(row[k + 1])])) });
+  await expect(page.getByText(`= ${row[0]}`)).toBeVisible();
+  await grade.click();
   await expect(page.getByText("정답", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "해설" })).toBeVisible();
   await waitReady(page);
   await page.getByRole("button", { name: "실행해서 확인" }).click();
   await expect(page.getByRole("tab", { name: new RegExp(`PostgreSQL 실행 결과 ${p.expected!.rows.length}행`) })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: `${cols[0]} 1행`, exact: true })).toHaveValue(`${Number(row[0]) - 1}+1`);
+});
+
+test("출력 예측: 입력에서 옮기는 컬럼은 미리 채우고, NULL·누적합 계산식으로 정답", async ({ page }) => {
+  const p = problem("bb-09-predict-lag-lead");
+  await page.goto(`/problems/${p.id}`);
+  const cols = p.expected!.columns;
+  const rows = p.expected!.rows;
+  const table = page.getByRole("table", { name: "예상 결과" });
+  await expect(table.getByRole("cell", { name: String(rows[0][0]), exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "d 1행", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "행 추가" })).toHaveCount(0);
+  const values: Record<string, string> = {};
+  rows.forEach((r, i) =>
+    cols.forEach((c, k) => {
+      if (c === "d" || c === "cnt") return;
+      values[`${c} ${i + 1}행`] = c === "running_cnt" ? rows.slice(0, i + 1).map((x) => x[1]).join("+") : r[k] === null ? "NULL" : String(r[k]);
+    }),
+  );
+  await fillPredict(page, values);
+  await page.getByRole("button", { name: "채점" }).click();
+  await expect(page.getByText("정답", { exact: true })).toBeVisible();
+});
+
+test("출력 예측: 행 수도 예측하는 문제는 행을 더하고 빼서 맞춘다", async ({ page }) => {
+  const p = problem("p01-left-join-where-filter");
+  await unlock(page);
+  await page.goto(`/problems/${p.id}`);
+  const [row] = p.expected!.rows;
+  const cols = p.expected!.columns;
+  await expect(page.getByText("결과 1행")).toBeVisible();
+  await page.getByRole("button", { name: "행 추가" }).click();
+  await page.getByRole("button", { name: "행 추가" }).click();
+  await expect(page.getByText("결과 3행")).toBeVisible();
+  const three = Object.fromEntries([1, 2, 3].flatMap((i) => cols.map((c, k) => [`${c} ${i}행`, String(row[k])])));
+  await fillPredict(page, three);
+  await page.getByRole("button", { name: "채점" }).click();
+  await expect(page.getByText("오답", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "행 빼기" }).click();
+  await page.getByRole("button", { name: "행 빼기" }).click();
+  await expect(page.getByText("결과 1행")).toBeVisible();
+  await page.getByRole("button", { name: "채점" }).click();
+  await expect(page.getByText("정답", { exact: true })).toBeVisible();
 });
 
 test("결과 이상 찾기: 행 선택 채점", async ({ page }) => {
