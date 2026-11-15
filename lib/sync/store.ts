@@ -43,7 +43,10 @@ export const mergeInto = async (owner: Owner, data: SyncData, mustExist = false)
   const merged = mergeSync({ ...EMPTY_SYNC, ...target.doc }, data);
   if (JSON.stringify(merged).length > MAX_CHARS) return { ok: false, reason: "too-large" };
   const doc: Doc = { v: 1, ...merged };
-  await redis.set(keyOf(target.owner), doc, { ex: TTL_SEC });
+  // 바뀐 게 없으면 다시 쓰지 않고 보관 기간만 늘린다
+  const same = target.doc !== null && JSON.stringify(doc) === JSON.stringify(target.doc);
+  if (same) await redis.expire(keyOf(target.owner), TTL_SEC);
+  else await redis.set(keyOf(target.owner), doc, { ex: TTL_SEC });
   if (target.owner !== owner) await redis.expire(keyOf(owner), TTL_SEC);
   return { ok: true, data: merged };
 };

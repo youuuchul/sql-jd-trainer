@@ -12,6 +12,10 @@ const LAST_KEY = "sjt:sync:last:v1";
 /** 브라우저마다 하나. 코드를 바꾸거나 나중에 로그인해도 같은 이름을 써서 하루 기록이 두 번 더해지지 않는다 */
 const DEVICE_KEY = "sjt:sync:device:v1";
 const DEBOUNCE_MS = 2000;
+/** 화면이 켜져 있는 동안 다른 기기 기록을 받아 오는 간격 */
+const POLL_MS = 30_000;
+/** 창을 다시 누를 때 바로 받아 오되, 이 시간 안에 이미 맞췄으면 건너뛴다 */
+const FOCUS_GAP_MS = 10_000;
 
 interface LinkState {
   code: string;
@@ -155,7 +159,7 @@ export const leaveSync = () => {
 let timer: number | undefined;
 let started = false;
 
-/** 앱을 열 때 한 번 부른다. 기록이 바뀌면 2초 뒤, 화면으로 돌아오면 바로 동기화한다 */
+/** 앱을 열 때 한 번 부른다. 기록이 바뀌면 2초 뒤, 화면으로 돌아오거나 창을 누르면 바로, 화면이 켜져 있으면 30초마다 동기화한다 */
 export const startSync = () => {
   if (started) return;
   started = true;
@@ -185,6 +189,12 @@ export const startSync = () => {
       void syncNow();
     }
   });
+  window.addEventListener("focus", () => {
+    if (status.link && Date.now() - (status.link.lastAt ?? 0) > FOCUS_GAP_MS) void syncNow();
+  });
+  window.setInterval(() => {
+    if (status.link && document.visibilityState === "visible" && timer === undefined) void syncNow();
+  }, POLL_MS);
 };
 
 const subscribe = (l: () => void) => {
