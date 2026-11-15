@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { Difficulty, ProblemFormat, SkillShelf } from "@/lib/content/types";
 import type { ProblemProgress } from "@/lib/progress";
+import { announceWrite, onSyncApplied } from "@/lib/sync/events";
 
 /** 유형 화면에 필요한 문제 요약 */
 export interface SkillProblem {
@@ -113,7 +114,13 @@ export const recordSkillResult = (skillId: string | undefined, pass: boolean, no
   cache = { ...store, [skillId]: next };
   window.localStorage.setItem(KEY, JSON.stringify(cache));
   listeners.forEach((l) => l());
+  announceWrite();
 };
+
+onSyncApplied(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
 
 export type ProblemState = "fail" | "todo" | "pass";
 export const problemState = (pr: ProblemProgress | undefined): ProblemState => (pr?.passed ? "pass" : pr?.attempts ? "fail" : "todo");

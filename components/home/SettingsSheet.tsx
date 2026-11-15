@@ -6,6 +6,7 @@ import { DIALECT_LABEL, UI_DIALECTS } from "@/lib/content/types";
 import type { DialectFilter } from "@/lib/daily/srs";
 import type { DailySettings } from "@/lib/daily/store";
 import { PushToggle } from "@/components/daily/PushToggle";
+import { SyncPanel } from "./SyncPanel";
 
 const GOALS = [5, 10, 20, 30] as const;
 const DIALECT_OPTIONS: { value: DialectFilter; label: string }[] = [{ value: "all", label: "전체" }, ...UI_DIALECTS.map((d) => ({ value: d, label: DIALECT_LABEL[d] }))];
@@ -46,7 +47,7 @@ export function SettingsSheet({ goal, dialect, onChange, onClose }: { goal: numb
         aria-label="설정"
         tabIndex={-1}
         onKeyDown={trapTab}
-        className="relative w-full max-w-lg rounded-t-[28px] bg-surface p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[inset_0_1px_0_var(--color-line)] outline-none lg:max-w-md lg:rounded-[28px] lg:pb-5 lg:shadow-[inset_0_0_0_1px_var(--color-line)]"
+        className="relative max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[28px] bg-surface p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-[inset_0_1px_0_var(--color-line)] outline-none lg:max-w-md lg:rounded-[28px] lg:pb-5 lg:shadow-[inset_0_0_0_1px_var(--color-line)]"
       >
         <h2 className="mb-4 text-xl font-extrabold tracking-[-0.03em]">설정</h2>
         <div className="space-y-5">
@@ -59,6 +60,7 @@ export function SettingsSheet({ goal, dialect, onChange, onClose }: { goal: numb
             <SegmentedControl label="방언" size="sm" options={DIALECT_OPTIONS} value={dialect} onChange={(v) => onChange({ dialect: v })} />
           </div>
           <PushToggle goal={goal} />
+          <SyncPanel />
         </div>
         <Button full tone="ghost" size="sm" className="mt-6" onClick={onClose}>
           닫기

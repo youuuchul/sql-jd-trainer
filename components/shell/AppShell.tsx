@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { SeleckyMark } from "@/components/selecky/SeleckyMark";
 import { Icon, type IconName } from "@/components/ui/icons";
 import { SettingsBox } from "./SettingsBox";
+import { SyncRunner } from "./SyncRunner";
 import { useTabBarHidden } from "./tabbar";
 
 type NavKey = "today" | "practice" | "skills" | "jd";
@@ -104,6 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className={`flex min-h-[calc(100dvh-env(safe-area-inset-top))] min-w-0 flex-col ${tabs ? "pb-[calc(68px+max(env(safe-area-inset-bottom),12px))] lg:pb-0" : ""}`}>{children}</main>
       {tabs && <TabBar active={activeOf(path)} />}
       <div aria-hidden="true" className="fixed inset-x-0 top-0 z-[60] h-[env(safe-area-inset-top)] bg-bg" />
+      <SyncRunner />
     </div>
   );
 }

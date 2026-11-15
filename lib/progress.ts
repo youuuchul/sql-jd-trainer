@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
 import { UI_DIALECTS, type Dialect, type ReviewCategory } from "@/lib/content/types";
+import { announceWrite, onSyncApplied } from "@/lib/sync/events";
 
 export interface ProblemProgress {
   passed: boolean;
@@ -14,6 +15,8 @@ export interface ProblemProgress {
   spotRows?: number[];
   /** 쿼리 리뷰에서 표시한 줄(1부터)과 유형. 줄 번호가 방언마다 달라 방언별로 둔다 */
   reviewMarks?: Partial<Record<Dialect, ReviewMark[]>>;
+  /** 마지막으로 바뀐 시각(ms). 기기 동기화에서 나중 기록을 고를 때 쓴다 */
+  updatedAt?: number;
 }
 
 export interface ReviewMark {
@@ -44,7 +47,13 @@ const write = (next: Store) => {
   cache = next;
   window.localStorage.setItem(KEY, JSON.stringify(next));
   listeners.forEach((l) => l());
+  announceWrite();
 };
+
+onSyncApplied(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
 
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -60,7 +69,7 @@ export const useProblemProgress = (problemId: string) => {
     (patch: Partial<ProblemProgress> | ((p: ProblemProgress) => Partial<ProblemProgress>)) => {
       const prev = read()[problemId] ?? { passed: false, attempts: 0, sql: {} };
       const next = typeof patch === "function" ? patch(prev) : patch;
-      write({ ...read(), [problemId]: { ...prev, ...next } });
+      write({ ...read(), [problemId]: { ...prev, ...next, updatedAt: Date.now() } });
     },
     [problemId],
   );

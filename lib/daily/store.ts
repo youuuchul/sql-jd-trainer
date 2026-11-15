@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
+import { announceWrite, onSyncApplied } from "@/lib/sync/events";
 import { dayKey, schedule, type CardState, type DialectFilter, type Outcome } from "./srs";
 
 export interface DayLog {
@@ -40,7 +41,13 @@ const write = (next: DailyStore) => {
   cache = next;
   window.localStorage.setItem(KEY, JSON.stringify(next));
   listeners.forEach((l) => l());
+  announceWrite();
 };
+
+onSyncApplied(() => {
+  cache = null;
+  listeners.forEach((l) => l());
+});
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

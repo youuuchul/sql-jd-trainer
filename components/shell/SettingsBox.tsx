@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { DIALECT_LABEL } from "@/lib/content/types";
 import { useDailyStore } from "@/lib/daily/store";
+import { useSyncStatus } from "@/lib/sync/client";
 
 type PushState = "on" | "off" | null;
 
@@ -27,15 +28,17 @@ const usePushState = (): PushState => {
   return state;
 };
 
-/** 사이드바 아래 설정 상자: 하루 목표·방언·매일 알림의 저장값 */
+/** 사이드바 아래 설정 상자: 하루 목표·방언·매일 알림·기기 동기화의 저장값 */
 export function SettingsBox({ className = "" }: { className?: string }) {
   const { store } = useDailyStore();
   const push = usePushState();
+  const sync = useSyncStatus();
   const { goal, dialect } = store.settings;
   const rows: [string, string][] = [
     ["하루 목표", `${goal}장`],
     ["방언", dialect === "all" ? "전체" : DIALECT_LABEL[dialect]],
     ["매일 알림", push === null ? "" : push === "on" ? "오전 9시" : "꺼짐"],
+    ["기기 동기화", sync.phase === "error" ? "오류" : sync.link ? "연결됨" : "꺼짐"],
   ];
   return (
     <dl className={`rounded-2xl bg-surface p-3.5 shadow-[inset_0_0_0_1px_var(--color-line)] ${className}`}>
