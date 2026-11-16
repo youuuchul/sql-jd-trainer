@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Icon } from "@/components/ui/icons";
 import { DIALECT_LABEL, type Dialect, type Problem, type SchemaDef } from "@/lib/content/types";
+import { usedTables } from "@/lib/content/used-tables";
 import { QueryError, type QueryResult } from "@/lib/engine";
 import { ScriptError, type StatementLog } from "@/lib/engine/script";
 import { statementAt } from "@/lib/engine/sql-utils";
@@ -237,7 +238,8 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
   const solution = problem.solutions?.[dialect];
   const isQuery = problem.format === "write" || problem.format === "fix";
   const focusText = `${problem.title} ${problem.prompt} ${problem.tags.join(" ")}`;
-  const schemaPanel = <SchemaPanel schema={schema} focusText={focusText} />;
+  const used = useMemo(() => usedTables(problem, schema), [problem, schema]);
+  const schemaPanel = <SchemaPanel schema={schema} focusText={focusText} used={used} />;
 
   const problemColumn = (
     <div>
