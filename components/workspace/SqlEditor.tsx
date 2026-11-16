@@ -1,8 +1,9 @@
 "use client";
 import CodeMirror, { EditorView, keymap, Prec, type Extension } from "@uiw/react-codemirror";
-import type { Completion, CompletionContext, CompletionResult } from "@codemirror/autocomplete";
+import { acceptCompletion, type Completion, type CompletionContext, type CompletionResult } from "@codemirror/autocomplete";
+import { indentMore, toggleComment } from "@codemirror/commands";
 import { MySQL, PostgreSQL, StandardSQL, sql, type SQLNamespace } from "@codemirror/lang-sql";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { RangeSetBuilder } from "@codemirror/state";
 import { Decoration, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
@@ -76,6 +77,20 @@ const columnSource = (schema: SchemaDef) => {
   };
 };
 
+/** Tab: 자동완성 목록이 떠 있으면 고르고, 여러 글자를 골랐으면 그 줄들을 들이고, 아니면 커서 자리에 들여쓰기를 넣는다 */
+const tabKey = (view: EditorView): boolean => {
+  if (acceptCompletion(view)) return true;
+  if (view.state.selection.ranges.some((r) => !r.empty)) return indentMore(view);
+  if (view.state.readOnly) return false;
+  view.dispatch(view.state.update(view.state.replaceSelection(view.state.facet(indentUnit)), { scrollIntoView: true, userEvent: "input" }));
+  return true;
+};
+
+/** 한글 입력 상태처럼 key 가 "/" 로 오지 않아도 Cmd(Ctrl)+슬래시 자리 키면 주석을 넣고 뺀다 */
+const commentByKeyPosition = EditorView.domEventHandlers({
+  keydown: (e, view) => (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === "Slash" && e.key !== "/" && toggleComment(view),
+});
+
 const PREWRITTEN = Decoration.line({ class: "cm-prewritten" });
 const WRITESPOT = Decoration.line({ class: "cm-writespot" });
 
@@ -120,9 +135,11 @@ export interface SqlEditorProps {
   schema?: SchemaDef;
   /** 미리 써 준 시작 쿼리. 주면 미리 쓴 줄과 작성 자리를 구분해 표시한다 */
   prewritten?: string;
+  /** 커서·선택 위치가 바뀔 때마다 받는다 */
+  onSelection?: (from: number, to: number) => void;
 }
 
-export function SqlEditor({ value, onChange, dialect, onRun, readOnly = false, schema, prewritten }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, dialect, onRun, readOnly = false, schema, prewritten, onSelection }: SqlEditorProps) {
   const extensions = useMemo<Extension[]>(() => {
     const lang = sql({ dialect: DIALECT_MAP[dialect], upperCaseKeywords: true, schema: schema ? toNamespace(schema) : undefined });
     return [
@@ -130,7 +147,8 @@ export function SqlEditor({ value, onChange, dialect, onRun, readOnly = false, s
       ...(schema ? [lang.language.data.of({ autocomplete: columnSource(schema) })] : []),
       theme,
       syntaxHighlighting(highlight),
-      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (onRun?.(), true) }])),
+      Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (onRun?.(), true) }, { key: "Tab", run: tabKey }])),
+      commentByKeyPosition,
       EditorView.lineWrapping,
       ...(prewritten ? [prewrittenLines(prewritten)] : []),
     ];
@@ -139,6 +157,7 @@ export function SqlEditor({ value, onChange, dialect, onRun, readOnly = false, s
     <CodeMirror
       value={value}
       onChange={onChange}
+      onUpdate={onSelection ? (u) => (u.selectionSet || u.docChanged) && onSelection(u.state.selection.main.from, u.state.selection.main.to) : undefined}
       extensions={extensions}
       height="100%"
       readOnly={readOnly}

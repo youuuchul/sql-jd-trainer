@@ -53,6 +53,52 @@ export const singleStatement = (sql: string): string => {
   return cleaned;
 };
 
+/**
+ * 편집기에서 실행할 문장을 고른다. 선택한 글이 있으면 그 글, 없으면 세미콜론으로 나눈 문장 중 커서가 놓인 문장이다.
+ * 세미콜론 뒤 같은 줄 공백까지는 그 문장으로 보고, 커서가 마지막 문장 뒤면 마지막 문장을 고른다.
+ *
+ * Args:
+ *   sql: 편집기 전체 글.
+ *   from: 선택 시작(커서) 위치.
+ *   to: 선택 끝 위치.
+ */
+export const statementAt = (sql: string, from: number, to = from): string => {
+  const picked = sql.slice(Math.min(from, to), Math.max(from, to));
+  if (picked.trim()) return picked;
+  const parts: { text: string; end: number }[] = [];
+  let start = 0;
+  let i = 0;
+  while (i < sql.length) {
+    const ch = sql[i];
+    const next = sql[i + 1];
+    if (ch === "'" || ch === '"' || ch === "`") {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === "\\" && ch !== "`") j += 2;
+        else if (sql[j] === ch && sql[j + 1] === ch) j += 2;
+        else if (sql[j] === ch) break;
+        else j++;
+      }
+      i = j + 1;
+    } else if ((ch === "-" && next === "-") || ch === "#") {
+      while (i < sql.length && sql[i] !== "\n") i++;
+    } else if (ch === "/" && next === "*") {
+      const end = sql.indexOf("*/", i + 2);
+      i = end === -1 ? sql.length : end + 2;
+    } else if (ch === ";") {
+      let end = i + 1;
+      while (sql[end] === " " || sql[end] === "\t") end++;
+      parts.push({ text: sql.slice(start, i + 1), end });
+      start = i + 1;
+      i++;
+    } else i++;
+  }
+  parts.push({ text: sql.slice(start), end: sql.length });
+  const real = parts.filter((p) => stripComments(p.text).replace(/;/g, "").trim());
+  if (!real.length) return sql;
+  return (real.find((p) => from <= p.end) ?? real[real.length - 1]).text;
+};
+
 const stripStrings = (sql: string): string => sql.replace(/'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.)*"|`[^`]*`/g, "''");
 
 export const isReadOnly = (sql: string): boolean => {

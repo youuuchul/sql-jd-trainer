@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/icons";
 import { DIALECT_LABEL, type Dialect, type Problem, type SchemaDef } from "@/lib/content/types";
 import { QueryError, type QueryResult } from "@/lib/engine";
 import { ScriptError, type StatementLog } from "@/lib/engine/script";
+import { statementAt } from "@/lib/engine/sql-utils";
 import { MAX_ROWS } from "@/lib/engine/types";
 import { compareResult, diagnose, type CompareResult, type Diagnosis } from "@/lib/grading";
 import { gradeScript } from "@/lib/grading/script";
@@ -124,6 +125,9 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
   }, [problem, dialect, mode]);
   const blankOn = blankSplit !== null && (blankPick ?? blankParam);
   const activeSql = blankOn ? blankSql : sql;
+  /** 편집기의 커서·선택 위치. 여러 문장을 써 두면 이 자리의 문장만 실행한다 */
+  const selection = useRef({ from: 0, to: 0 });
+  const onSelection = useCallback((from: number, to: number) => (selection.current = { from, to }), []);
   const desktop = useDesktop();
 
   // 하이드레이션 중에는 저장소(localStorage)·방언이 서버 값이라, 끝난 뒤에 저장된 쿼리를 불러온다.
@@ -200,7 +204,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
       return;
     }
     try {
-      const result = await execute(activeSql);
+      const result = await execute(blankOn ? activeSql : statementAt(sql, selection.current.from, selection.current.to));
       const expected = problem.expected;
       if (expected && expected.rows.length) {
         const cmp = compareResult(expected, result);
@@ -262,7 +266,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
       {blankOn && blankSplit ? (
         <BlankEditor key={`${problem.id}:${dialect}`} split={blankSplit} onChange={setBlankSql} onRun={onRun} />
       ) : (
-        <SqlEditor value={sql} onChange={setSql} dialect={dialect} onRun={onRun} schema={schema} prewritten={problem.script ? problem.starterSql?.[dialect] : undefined} />
+        <SqlEditor value={sql} onChange={setSql} dialect={dialect} onRun={onRun} schema={schema} prewritten={problem.script ? problem.starterSql?.[dialect] : undefined} onSelection={onSelection} />
       )}
     </div>
   );
