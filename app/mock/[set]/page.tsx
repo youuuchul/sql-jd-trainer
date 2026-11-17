@@ -15,5 +15,8 @@ export default async function MockPage({ params }: PageProps<"/mock/[set]">) {
   const schema = await getSchema(set.schema);
   if (!schema) notFound();
   const problems = await setProblems(set);
-  return <LockGate locked={schema.locked} title={set.title} render={() => <MockExam set={set} problems={problems} schemas={[schema]} />} />;
+  // 원문 그대로 옮긴 세트는 문제마다 테이블이 달라 스키마가 여럿이다
+  const others = await Promise.all([...new Set(problems.map((p) => p.schema))].filter((id) => id !== schema.id).map(getSchema));
+  const schemas = [schema, ...others.filter((s) => s !== undefined)];
+  return <LockGate locked={schemas.some((s) => s.locked)} title={set.title} render={() => <MockExam set={set} problems={problems} schemas={schemas} />} />;
 }

@@ -313,6 +313,8 @@ export const formatTemplate = (template: string, answer: string, dialect: Dialec
 
 const CARD_WIDTH = 64;
 const PROBLEM_WIDTH = 80;
+/** 원문 풀이 양식(앞 콤마, 4칸 들여쓰기)을 그대로 두는 문제 묶음 */
+const KEEP_STYLE_GROUPS = new Set(["original"]);
 
 const main = () => {
   const check = process.argv.includes("--check");
@@ -342,6 +344,7 @@ const main = () => {
 
   const probDir = path.join("content", "problems");
   for (const group of readdirSync(probDir).sort()) {
+    if (KEEP_STYLE_GROUPS.has(group)) continue;
     for (const f of readdirSync(path.join(probDir, group)).filter((x) => x.endsWith(".json")).sort()) {
       const file = path.join(probDir, group, f);
       const before = readFileSync(file, "utf-8");
