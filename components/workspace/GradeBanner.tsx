@@ -1,14 +1,34 @@
 "use client";
 import { Icon } from "@/components/ui/icons";
 import type { CompareResult, Diagnosis } from "@/lib/grading";
+import { fmtDurationWords } from "@/lib/solve-log";
 
 /** 오답 원인 라벨 */
 export function CauseLabel({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex h-6 shrink-0 items-center rounded-[7px] bg-note px-[9px] text-[12.5px] font-bold whitespace-nowrap text-[#3e3000]">{children}</span>;
 }
 
-/** scope: 기본 검사가 아닌 곳(변수 바꿔 실행·두 번 실행)에서 틀렸을 때 그 검사 이름. action: 정답일 때 오른쪽 버튼 */
-export function GradeBanner({ cmp, diagnoses, ms, scope, action }: { cmp: CompareResult; diagnoses: Diagnosis[]; ms: number; scope?: string; action?: React.ReactNode }) {
+/**
+ * scope: 기본 검사가 아닌 곳(변수 바꿔 실행·두 번 실행)에서 틀렸을 때 그 검사 이름. action: 정답일 때 오른쪽 버튼.
+ * solved: 이번 풀이에서 정답까지 걸린 시간과 시도 수. onNote: 오답일 때 노트 열기.
+ */
+export function GradeBanner({
+  cmp,
+  diagnoses,
+  ms,
+  scope,
+  action,
+  solved,
+  onNote,
+}: {
+  cmp: CompareResult;
+  diagnoses: Diagnosis[];
+  ms: number;
+  scope?: string;
+  action?: React.ReactNode;
+  solved?: { ms: number; tries: number };
+  onNote?: () => void;
+}) {
   if (cmp.pass) {
     return (
       <div className="rounded-2xl bg-pass-soft px-4 py-3.5 ring-[1.5px] ring-pass/30 ring-inset">
@@ -18,7 +38,14 @@ export function GradeBanner({ cmp, diagnoses, ms, scope, action }: { cmp: Compar
           {ms > 0 && <span className="font-mono text-[12.5px]">{ms}ms</span>}
           {action && <span className="ml-auto">{action}</span>}
         </div>
-        <p className="mt-1.5 text-[13.5px] font-medium text-fg-2">기대 결과와 일치합니다.</p>
+        <p className="mt-1.5 text-[13.5px] font-medium text-fg-2">
+          기대 결과와 일치합니다.
+          {solved && (
+            <span className="ml-1.5 font-bold text-pass-ink">
+              정답까지 {fmtDurationWords(solved.ms)} · 시도 {solved.tries}회
+            </span>
+          )}
+        </p>
       </div>
     );
   }
@@ -31,6 +58,12 @@ export function GradeBanner({ cmp, diagnoses, ms, scope, action }: { cmp: Compar
         <span className="font-mono text-[12.5px]">
           기대 {cmp.expectedRows}행 · 결과 {cmp.actualRows}행{ms > 0 && ` · ${ms}ms`}
         </span>
+        {onNote && (
+          <button type="button" onClick={onNote} className="ml-auto inline-flex items-center gap-1 text-[13px] font-bold text-fail-ink hover:underline focus-visible:outline-2 focus-visible:outline-accent">
+            <Icon name="note" size={15} />
+            노트
+          </button>
+        )}
       </div>
       {cmp.mismatches.map((m, i) => (
         <p key={i} className="mt-1.5 text-[13.5px] font-medium text-fg-2">

@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { SchemaDef } from "../lib/content/types";
 import { problem, set } from "./content";
 import { unlock } from "./helpers";
 
@@ -6,6 +8,7 @@ import { unlock } from "./helpers";
 const tableTab = (page: Page) => page.getByRole("tab", { name: /^테이블/ });
 const toggle = (page: Page) => page.getByRole("switch", { name: "쓰는 테이블 표시" });
 const card = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\b`) });
+const tableCount = (JSON.parse(readFileSync("content/schemas/job-applog.json", "utf-8")) as SchemaDef).tables.length;
 
 test("쓰는 테이블 표시: 켜면 쓰는 테이블만 펼치고 나머지는 접힘, 다른 문제·새로고침에도 유지", async ({ page }) => {
   await page.goto("/problems/rt-13-parking-fee-rate-band");
@@ -20,7 +23,7 @@ test("쓰는 테이블 표시: 켜면 쓰는 테이블만 펼치고 나머지는
   await expect(card(page, "parking_logs")).toHaveAttribute("aria-expanded", "true");
   await expect(card(page, "hourly_rates")).toHaveAttribute("aria-expanded", "true");
   await expect(card(page, "movies")).toHaveCount(0);
-  const rest = page.getByRole("button", { name: "안 쓰는 테이블 16" });
+  const rest = page.getByRole("button", { name: `안 쓰는 테이블 ${tableCount - 2}` });
   await expect(rest).toHaveAttribute("aria-expanded", "false");
   await rest.click();
   await expect(card(page, "movies")).toHaveAttribute("aria-expanded", "false");

@@ -2,7 +2,9 @@
 import { useSyncExternalStore } from "react";
 import { newDeviceId, newSyncCode, normalizeSyncCode } from "./code";
 import { LOCAL_WRITE, SYNC_APPLIED } from "./events";
-import { addDays, mergeByLastAt, mergeProgress, othersDays, subtractDays, type Days, type SyncData } from "./merge";
+import { MOCK_DONE_KEY } from "@/lib/mock-run";
+import { NOTES_KEY } from "@/lib/notes";
+import { addDays, mergeByLastAt, mergeByUpdatedAt, mergeProgress, othersDays, subtractDays, type Days, type SyncData } from "./merge";
 
 const PROGRESS_KEY = "sjt:progress:v1";
 const SKILLS_KEY = "sjt:skills:v1";
@@ -87,6 +89,8 @@ const run = async (join: boolean): Promise<void> => {
     skills: readJson(SKILLS_KEY, {}),
     cards: daily.cards ?? {},
     days: { [device]: subtractDays(daily.days ?? {}, link.others) },
+    notes: readJson(NOTES_KEY, {}),
+    mocks: readJson(MOCK_DONE_KEY, {}),
   };
   let res: Response;
   try {
@@ -110,6 +114,8 @@ const run = async (join: boolean): Promise<void> => {
     writeJson(PROGRESS_KEY, mergeProgress(merged.progress, readJson(PROGRESS_KEY, {}))),
     writeJson(SKILLS_KEY, mergeByLastAt(merged.skills, readJson(SKILLS_KEY, {}))),
     writeJson(DAILY_KEY, { ...nowDaily, cards: mergeByLastAt(merged.cards, nowDaily.cards ?? {}), days: addDays(own, others) }),
+    writeJson(NOTES_KEY, mergeByUpdatedAt(merged.notes ?? {}, readJson(NOTES_KEY, {}))),
+    writeJson(MOCK_DONE_KEY, mergeByUpdatedAt(merged.mocks ?? {}, readJson(MOCK_DONE_KEY, {}))),
   ].some(Boolean);
   if (status.link?.code === link.code) saveLink({ ...link, others, lastAt: Date.now() });
   setStatus({ phase: "idle" });

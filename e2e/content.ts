@@ -14,6 +14,7 @@ export const problem = (id: string): Problem => {
   return p;
 };
 export const set = (id: string): ProblemSet => read<ProblemSet>(path.join("content/sets", `${id}.json`));
+export const sets = (): ProblemSet[] => walk("content/sets").map((f) => read<ProblemSet>(f));
 export const lockedSchemaIds = (): Set<string> =>
   new Set(
     walk("content/schemas")

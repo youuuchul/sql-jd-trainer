@@ -40,7 +40,7 @@ export function NextAction({ nav }: { nav: SetNav }) {
 const kickerOf = (nav: SetNav) => nav.label ?? CAT_SHORT[nav.category];
 
 /** 뒤로 버튼의 접근성 이름은 실제 목적지를 따른다 */
-const backLabel = (href: string) => (href.startsWith("/sets/") ? "세트로 돌아가기" : href.startsWith("/practice") ? "코스로 돌아가기" : href.startsWith("/skills") ? "유형으로 돌아가기" : href.startsWith("/jd") ? "공고로 돌아가기" : "돌아가기");
+const backLabel = (href: string) => (href.startsWith("/sets/") ? "세트로 돌아가기" : href.startsWith("/practice") ? "코스로 돌아가기" : href.startsWith("/skills/notes") ? "오답노트로 돌아가기" : href.startsWith("/skills") ? "유형으로 돌아가기" : href.startsWith("/jd") ? "공고로 돌아가기" : "돌아가기");
 
 export function BackButton({ href }: { href: string }) {
   return (

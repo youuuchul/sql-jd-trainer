@@ -4,6 +4,7 @@ import { Chip } from "@/components/ui/Chip";
 import { FORMAT_ICON, Icon } from "@/components/ui/icons";
 import { DIFFICULTY_LABEL, FORMAT_LABEL, SOURCE_LABEL, type Problem } from "@/lib/content/types";
 import { useProgressStore } from "@/lib/progress";
+import { fmtDuration, lastSolved } from "@/lib/solve-log";
 
 type ListItem = Pick<Problem, "id" | "title" | "difficulty" | "format" | "sourceType" | "tags"> & { timeLimitMin?: number | null };
 
@@ -17,6 +18,7 @@ export function ProblemList({ problems, reasons }: { problems: ListItem[]; reaso
       {problems.map((p, i) => {
         const pr = store[p.id];
         const passed = pr?.passed;
+        const mine = lastSolved(pr?.sessions);
         return (
           <li key={p.id}>
             <Link href={`/problems/${p.id}`} className="hq-card flat flex items-center gap-3.5 px-3.5 py-3 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
@@ -32,6 +34,7 @@ export function ProblemList({ problems, reasons }: { problems: ListItem[]; reaso
                   <span>{SOURCE_LABEL[p.sourceType]}</span>
                   <span>{FORMAT_LABEL[p.format]}</span>
                   {p.timeLimitMin ? <span>권장 {p.timeLimitMin}분</span> : null}
+                  {mine ? <span className="text-pass-ink tabular-nums">내 기록 {fmtDuration(mine.passMs!)}</span> : null}
                   {(reasons?.[p.id] ?? p.tags.slice(0, 3)).map((t) => (
                     <span key={t} className={reasons ? "text-accent-ink" : undefined}>
                       {t}

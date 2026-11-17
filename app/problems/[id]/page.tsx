@@ -50,5 +50,6 @@ export default async function ProblemPage({ params }: PageProps<"/problems/[id]"
         },
       ]),
   );
-  return <LockGate locked={schema.locked} title={LOCKED_TITLE} render={() => <Workspace problem={problem} schema={schema} nav={nav} skillNavs={skillNavs} />} />;
+  const skillTitles = Object.fromEntries(skillViews.filter((s) => problem.skills.includes(s.id)).map((s) => [s.id, s.title]));
+  return <LockGate locked={schema.locked} title={LOCKED_TITLE} render={() => <Workspace problem={problem} schema={schema} nav={nav} skillNavs={skillNavs} skillTitles={skillTitles} />} />;
 }

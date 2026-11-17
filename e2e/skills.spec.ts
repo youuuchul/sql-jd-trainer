@@ -27,7 +27,7 @@ test("탭: 오늘·코스·유형·공고, 오늘에는 문제 경로가 없고 
   await expect(page.getByRole("main").locator('a[href^="/problems/"]')).toHaveCount(1);
   await nav.getByRole("link", { name: "유형" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("유형");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["쿼리 기본", "심화 함수", "분석 패턴"]);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["오답노트", "기본 문법", "값 다루기", "날짜·시간", "윈도우 함수", "분석 패턴"]);
 });
 
 test("유형: 유형에서 문제를 풀면 머리에 유형 이름이 나오고, 통과하면 다음 복습 날짜가 잡힌다", async ({ page }) => {

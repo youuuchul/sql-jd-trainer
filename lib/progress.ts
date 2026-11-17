@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useSyncExternalStore } from "react";
 import { UI_DIALECTS, type Dialect, type ReviewCategory } from "@/lib/content/types";
+import type { SolveSession } from "@/lib/solve-log";
 import { announceWrite, onSyncApplied } from "@/lib/sync/events";
 
 export interface ProblemProgress {
@@ -17,6 +18,8 @@ export interface ProblemProgress {
   reviewMarks?: Partial<Record<Dialect, ReviewMark[]>>;
   /** 마지막으로 바뀐 시각(ms). 기기 동기화에서 나중 기록을 고를 때 쓴다 */
   updatedAt?: number;
+  /** 풀이 기록. 오래된 것부터, 최근 몇 번만 남긴다 */
+  sessions?: SolveSession[];
 }
 
 export interface ReviewMark {
@@ -62,17 +65,22 @@ const subscribe = (l: () => void) => {
 
 export const useProgressStore = (): Store => useSyncExternalStore(subscribe, read, () => EMPTY);
 
+const EMPTY_PROBLEM: ProblemProgress = { passed: false, attempts: 0, sql: {} };
+
+/** 지금 저장된 한 문제 기록. 훅 밖(시계·시험)에서 읽는다 */
+export const readProblem = (problemId: string): ProblemProgress => read()[problemId] ?? EMPTY_PROBLEM;
+
+/** 한 문제 기록을 고친다. 훅 밖에서도 쓴다 */
+export const patchProblem = (problemId: string, patch: Partial<ProblemProgress> | ((p: ProblemProgress) => Partial<ProblemProgress>)) => {
+  const prev = readProblem(problemId);
+  const next = typeof patch === "function" ? patch(prev) : patch;
+  write({ ...read(), [problemId]: { ...prev, ...next, updatedAt: Date.now() } });
+};
+
 export const useProblemProgress = (problemId: string) => {
   const store = useProgressStore();
-  const current = store[problemId] ?? { passed: false, attempts: 0, sql: {} };
-  const update = useCallback(
-    (patch: Partial<ProblemProgress> | ((p: ProblemProgress) => Partial<ProblemProgress>)) => {
-      const prev = read()[problemId] ?? { passed: false, attempts: 0, sql: {} };
-      const next = typeof patch === "function" ? patch(prev) : patch;
-      write({ ...read(), [problemId]: { ...prev, ...next, updatedAt: Date.now() } });
-    },
-    [problemId],
-  );
+  const current = store[problemId] ?? EMPTY_PROBLEM;
+  const update = useCallback((patch: Partial<ProblemProgress> | ((p: ProblemProgress) => Partial<ProblemProgress>)) => patchProblem(problemId, patch), [problemId]);
   return [current, update] as const;
 };
 

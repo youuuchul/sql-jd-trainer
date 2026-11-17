@@ -16,17 +16,21 @@ import { compareResult, diagnose, type CompareResult, type Diagnosis } from "@/l
 import { gradeScript } from "@/lib/grading/script";
 import { useDialect, useProblemProgress } from "@/lib/progress";
 import { splitBlanks } from "@/lib/grading/blanks";
+import { useNoteStore, problemNoteId } from "@/lib/notes";
 import { recordSkillResult } from "@/lib/skills";
+import { SolveClock } from "@/lib/solve-clock";
 import { BlankEditor } from "./BlankEditor";
 import { DialectSelector, EngineStatusLabel } from "./DialectSelector";
 import { GradeBanner } from "./GradeBanner";
 import { McqProblem } from "./McqProblem";
+import { NoteSheet } from "./NoteSheet";
 import { CODE_BOX, ERROR_BOX, PANE } from "./panes";
 import { PredictProblem } from "./PredictProblem";
 import { ProblemPanel } from "./ProblemPanel";
 import { ResultGrid } from "./ResultGrid";
 import { ReviewChecklist, ReviewProblem } from "./ReviewProblem";
 import { SchemaPanel } from "./SchemaPanel";
+import { SolveHistory, SolveTime } from "./SolveHistory";
 import { SpotProblem } from "./SpotProblem";
 import { SqlEditor } from "./SqlEditor";
 import { useDesktop } from "./useDesktop";
@@ -40,9 +44,23 @@ export interface WorkspaceProps {
   nav?: SetNav;
   /** 유형에서 들어왔을 때(?skill=) 쓸 풀이 머리. 유형 id → 그 유형의 문제 순서 */
   skillNavs?: Record<string, SetNav>;
+  /** 이 문제 유형들의 이름. 오답노트의 유형 칸에 쓴다 */
+  skillTitles?: Record<string, string>;
   onGraded?: (passed: boolean) => void;
   footer?: React.ReactNode;
+  /** 모의 시험 안이면 그 시험. 풀이 기록이 시험 세션으로 남는다 */
+  mockRun?: { id: string; title: string };
+  /** 시험 일시정지 중이면 풀이 시계도 멈춘다 */
+  paused?: boolean;
+  /** 풀이 시계가 흐를 때마다(ms). 시험 시계가 이것으로 간다 */
+  onTick?: (ms: number) => void;
+  /** 시험 중 작성한 쿼리. 주면 연습 기록 대신 여기서 읽고 onDraft 로 쓴다 */
+  draftSql?: Partial<Record<Dialect, string>>;
+  onDraft?: (dialect: Dialect, sql: string) => void;
 }
+
+/** 오답 원인 라벨. 진단이 없으면 결과가 다른 곳 한 줄 */
+const causesOf = (cmp: CompareResult, diagnoses: Diagnosis[]): string[] => (diagnoses.length ? diagnoses.map((d) => d.label) : cmp.mismatches.slice(0, 1).map((m) => m.message));
 
 interface RunState {
   result?: QueryResult;
@@ -95,19 +113,45 @@ type MobileTab = "problem" | "editor" | "result" | "schema";
 const readSkillParam = () => new URLSearchParams(window.location.search).get("skill");
 const readBlankParam = () => new URLSearchParams(window.location.search).get("mode") === "blank";
 
-export function Workspace({ problem, schema, mode = "practice", nav: setNav, skillNavs, onGraded: onGradedProp, footer }: WorkspaceProps) {
+export function Workspace({ problem, schema, mode = "practice", nav: setNav, skillNavs, skillTitles, onGraded: onGradedProp, footer, mockRun, paused = false, onTick, draftSql, onDraft }: WorkspaceProps) {
   const skillParam = useSyncExternalStore(subscribeNever, readSkillParam, () => null);
   const nav = (skillParam ? skillNavs?.[skillParam] : undefined) ?? setNav;
   const primarySkill = problem.skills[0];
+  const [dialect, setDialect] = useDialect();
+  const runId = mockRun?.id;
+  const runTitle = mockRun?.title ?? "";
+  const clock = useMemo(() => new SolveClock(problem.id, runId ? { mock: { runId, title: runTitle } } : {}), [problem.id, runId, runTitle]);
+  useEffect(() => {
+    clock.start();
+    return () => clock.stop();
+  }, [clock]);
+  useEffect(() => clock.setPaused(paused), [clock, paused]);
+  useEffect(() => clock.setOnTick(onTick), [clock, onTick]);
   const onGraded = useCallback(
-    (passed: boolean) => {
+    (passed: boolean, detail?: { sql?: string; causes?: string[] }) => {
+      clock.recordTry({ pass: passed, dialect, ...detail });
       recordSkillResult(primarySkill, passed);
       onGradedProp?.(passed);
     },
-    [primarySkill, onGradedProp],
+    [clock, dialect, primarySkill, onGradedProp],
   );
-  const [dialect, setDialect] = useDialect();
   const [progress, update] = useProblemProgress(problem.id);
+  const note = useNoteStore()[problemNoteId(problem.id)];
+  const [noteOpen, setNoteOpen] = useState(false);
+  /** 작성 중인 쿼리를 읽고 쓰는 곳. 모의 시험은 시험 기록, 연습은 문제 기록 */
+  const savedMap = draftSql ?? progress.sql;
+  const draftRef = useRef(onDraft);
+  useEffect(() => {
+    draftRef.current = onDraft;
+  });
+  const usesDraft = draftSql !== undefined;
+  const saveSql = useCallback(
+    (d: Dialect, s: string) => {
+      if (usesDraft) draftRef.current?.(d, s);
+      else update((p) => ({ sql: { ...p.sql, [d]: s } }));
+    },
+    [usesDraft, update],
+  );
   const [sql, setSql] = useState("");
   const [run, setRun] = useState<RunState>({});
   const [loadedKey, setLoadedKey] = useState("");
@@ -137,38 +181,38 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
   const editorKey = hydrated ? `${problem.id}:${dialect}` : "";
   if (hydrated && loadedKey !== editorKey) {
     setLoadedKey(editorKey);
-    setSql(progress.sql[dialect] ?? problem.starterSql?.[dialect] ?? "");
+    setSql(savedMap[dialect] ?? problem.starterSql?.[dialect] ?? "");
     setRun({});
   }
 
-  // 작성 중인 쿼리를 방언별로 저장한다(새로고침 후 복원). 모의 시험은 실행·방언 전환 때만 저장한다.
-  const savedSql = progress.sql[dialect];
+  // 작성 중인 쿼리를 방언별로 저장한다(새로고침·시험 이어 풀기 후 복원).
+  const savedSql = savedMap[dialect];
   const baseline = savedSql ?? problem.starterSql?.[dialect] ?? "";
-  const dirty = mode === "practice" && hydrated && loadedKey === editorKey && sql !== baseline;
+  const dirty = (mode === "practice" || usesDraft) && hydrated && loadedKey === editorKey && sql !== baseline;
   const pending = useRef({ sql, dialect, dirty });
   useEffect(() => {
     pending.current = { sql, dialect, dirty };
   });
   useEffect(() => {
     if (!dirty) return;
-    const t = setTimeout(() => update((p) => ({ sql: { ...p.sql, [dialect]: sql } })), 500);
+    const t = setTimeout(() => saveSql(dialect, sql), 500);
     return () => clearTimeout(t);
-  }, [dirty, sql, dialect, update]);
+  }, [dirty, sql, dialect, saveSql]);
   // 디바운스 대기 중에 화면을 떠나거나 새로고침해도 마지막 입력을 남긴다
   useEffect(() => {
     const flush = () => {
       const { sql: s, dialect: d, dirty: d2 } = pending.current;
-      if (d2) update((p) => ({ sql: { ...p.sql, [d]: s } }));
+      if (d2) saveSql(d, s);
     };
     window.addEventListener("pagehide", flush);
     return () => {
       window.removeEventListener("pagehide", flush);
       flush();
     };
-  }, [update]);
+  }, [saveSql]);
 
   const changeDialect = (d: Dialect) => {
-    update((p) => ({ sql: { ...p.sql, [dialect]: sql } }));
+    saveSql(dialect, sql);
     setBlankSql("");
     setDialect(d);
   };
@@ -176,7 +220,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
   const onRun = useCallback(async () => {
     if (!activeSql.trim() || running) return;
     setRunning(true);
-    if (!blankOn) update((p) => ({ sql: { ...p.sql, [dialect]: sql } }));
+    if (!blankOn) saveSql(dialect, sql);
     if (problem.script) {
       try {
         const g = await gradeScript(runScript, problem, dialect, schema, sql);
@@ -192,7 +236,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
         setRun({ result: shown ? { ...shown, ms: g.view.ms } : { columns: [], rows: [], ms: g.view.ms, truncated: false }, cmp: g.cmp, diagnoses: g.diagnoses, script });
         setResultTab("result");
         update((p) => ({ attempts: p.attempts + 1, passed: p.passed || g.pass, passedAt: g.pass && !p.passed ? new Date().toISOString() : p.passedAt }));
-        onGraded(g.pass);
+        onGraded(g.pass, { sql, causes: g.pass ? undefined : causesOf(g.cmp, g.diagnoses) });
       } catch (err) {
         setRun({
           error: err instanceof Error ? err.message : String(err),
@@ -205,7 +249,8 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
       return;
     }
     try {
-      const result = await execute(blankOn ? activeSql : statementAt(sql, selection.current.from, selection.current.to));
+      const ran = blankOn ? activeSql : statementAt(sql, selection.current.from, selection.current.to);
+      const result = await execute(ran);
       const expected = problem.expected;
       if (expected && expected.rows.length) {
         const cmp = compareResult(expected, result);
@@ -213,7 +258,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
         setRun({ result, cmp, diagnoses });
         setResultTab("result");
         update((p) => ({ attempts: p.attempts + 1, passed: p.passed || cmp.pass, passedAt: cmp.pass && !p.passed ? new Date().toISOString() : p.passedAt }));
-        onGraded(cmp.pass);
+        onGraded(cmp.pass, { sql: ran.trim(), causes: cmp.pass ? undefined : causesOf(cmp, diagnoses) });
       } else setRun({ result });
     } catch (err) {
       setRun({ error: err instanceof QueryError ? err.message : String(err) });
@@ -221,7 +266,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
       setRunning(false);
       setTab("result");
     }
-  }, [sql, activeSql, blankOn, running, execute, runScript, problem, schema, dialect, update, onGraded]);
+  }, [sql, activeSql, blankOn, running, execute, runScript, problem, schema, dialect, update, onGraded, saveSql]);
 
   const highlight = useMemo(() => {
     const map = new Map<number, "extra" | "missing">();
@@ -241,12 +286,18 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
   const used = useMemo(() => usedTables(problem, schema), [problem, schema]);
   const schemaPanel = <SchemaPanel schema={schema} focusText={focusText} used={used} />;
 
+  const practice = mode === "practice";
   const problemColumn = (
     <div>
-      <ProblemPanel problem={problem} />
+      <ProblemPanel problem={problem} time={<SolveTime clock={clock} sessions={progress.sessions} />} />
       {problem.format === "review" && <ReviewChecklist />}
+      {practice && <SolveHistory sessions={progress.sessions} hasNote={Boolean(note && !note.deleted)} onNote={() => setNoteOpen(true)} />}
     </div>
   );
+  const noteSkills = problem.skills.filter((id) => skillTitles?.[id]).map((id) => ({ id, title: skillTitles![id] }));
+  const noteSheet = practice && noteOpen ? <NoteSheet problem={problem} sessions={progress.sessions} skills={noteSkills} onClose={() => setNoteOpen(false)} /> : null;
+  const solved = clock.current();
+  const solvedInfo = solved?.passMs !== undefined ? { ms: solved.passMs, tries: solved.tries.findIndex((t) => t.pass) + 1 } : undefined;
 
   const special =
     problem.format === "predict" ? (
@@ -321,7 +372,17 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
     <>
       {run.error && <pre className={ERROR_BOX}>{run.error}</pre>}
       {run.error && run.script && <div className="overflow-hidden rounded-[14px] bg-surface ring-1 ring-line ring-inset"><StatementLogGrid log={run.script.log} /></div>}
-      {run.cmp && run.result && <GradeBanner cmp={run.cmp} diagnoses={run.diagnoses ?? []} ms={run.result.ms} scope={run.script?.failedAt ?? undefined} action={mode === "practice" && nav ? <NextAction nav={nav} /> : undefined} />}
+      {run.cmp && run.result && (
+        <GradeBanner
+          cmp={run.cmp}
+          diagnoses={run.diagnoses ?? []}
+          ms={run.result.ms}
+          scope={run.script?.failedAt ?? undefined}
+          action={practice && nav ? <NextAction nav={nav} /> : undefined}
+          solved={solvedInfo}
+          onNote={practice ? () => setNoteOpen(true) : undefined}
+        />
+      )}
       {run.script?.headSwapped && <p className="px-1 text-[12.5px] font-medium text-muted">채점은 문제의 변수 설정으로 다시 실행한 결과입니다.</p>}
       {run.result &&
         (desktop ? (
@@ -434,6 +495,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
           )}
         </div>
         {problem.format === "review" && footer && <div className="shrink-0 pb-4">{footer}</div>}
+        {noteSheet}
       </div>
     );
   }
@@ -508,6 +570,7 @@ export function Workspace({ problem, schema, mode = "practice", nav: setNav, ski
           </Button>
         </div>
       )}
+      {noteSheet}
     </div>
   );
 }

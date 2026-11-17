@@ -93,7 +93,7 @@ function ArchiveList({ sets }: { sets: PathSet[] }) {
         {sets.map((s) => (
           <li key={s.id}>
             <Link href={`/sets/${s.id}`} className="hq-card flex items-center gap-3.5 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              <PathNode state="lock" category="archive" size={44} />
+              <PathNode state={s.locked ? "lock" : "todo"} icon={s.mode === "mock" ? "timer" : undefined} category="archive" size={44} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-extrabold tracking-[-0.02em]">{splitSetTitle(s.title, s.category).name}</span>
                 <span className="block truncate text-[12.5px] font-medium text-muted">{s.description}</span>
@@ -201,7 +201,7 @@ export function PracticeView({ sets }: { sets: PathSet[] }) {
             <CategoryChip key={c.category} cat={c} on={c.category === selected?.category} onSelect={() => writeView({ cat: c.category })} />
           ))}
         </div>
-        {selected?.locked ? (
+        {selected?.sets.some((s) => s.set.locked) ? (
           <ArchiveList sets={selected.sets.map((s) => s.set)} />
         ) : (
           selected?.sets.map((s, i) => <SetUnit key={s.set.id} sp={s} index={i} bubble={started ? "이어서" : "시작"} />)

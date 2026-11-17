@@ -6,7 +6,8 @@ import { DIFFICULTY_LABEL, FORMAT_LABEL, SOURCE_LABEL, type Problem } from "@/li
 
 const DIFF_TONE = { basic: "pass", intermediate: "warn", advanced: "fail" } as const;
 
-export function ProblemPanel({ problem }: { problem: Problem }) {
+/** time: 권장 시간 옆에 붙는 풀이 시간 */
+export function ProblemPanel({ problem, time }: { problem: Problem; time?: React.ReactNode }) {
   const [shownHints, setShownHints] = useState(0);
   return (
     <div>
@@ -22,6 +23,7 @@ export function ProblemPanel({ problem }: { problem: Problem }) {
           {FORMAT_LABEL[problem.format]}
         </Chip>
         {problem.timeLimitMin && <span className="text-[12.5px] font-semibold text-muted">권장 {problem.timeLimitMin}분</span>}
+        {time}
       </div>
       <h1 className="mt-3 mb-2.5 text-[21px] leading-[1.35] font-extrabold tracking-[-0.035em]">{problem.title}</h1>
       <p className="text-[14.5px] leading-[1.65] font-medium text-fg-2">{problem.prompt}</p>

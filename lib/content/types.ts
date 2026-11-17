@@ -320,18 +320,22 @@ export const SyntaxRefSchema = z.object({
 export type SyntaxRef = z.infer<typeof SyntaxRefSchema>;
 
 /** 유형 탭 선반. 쉬운 단계부터: 모든 쿼리의 뼈대 → 윈도우·날짜 같은 심화 함수 → 여러 문법을 엮는 분석 패턴 */
-export const SKILL_SHELVES = ["basics", "function", "pattern"] as const;
+export const SKILL_SHELVES = ["basics", "value", "date", "window", "pattern"] as const;
 export type SkillShelf = (typeof SKILL_SHELVES)[number];
 export const SKILL_SHELF_LABEL: Record<SkillShelf, string> = {
-  basics: "쿼리 기본",
-  function: "심화 함수",
+  basics: "기본 문법",
+  value: "값 다루기",
+  date: "날짜·시간",
+  window: "윈도우 함수",
   pattern: "분석 패턴",
 };
+/** 예전 콘텐츠의 선반 값. 코드를 먼저 배포한 뒤 콘텐츠를 게시하는 사이에만 쓰인다 */
+const LEGACY_SHELF = "function";
 
 /** 유형 탭의 묶음. 문제는 problem.skills 로, 카드는 syntax(SyntaxRef.id)로 이어진다 */
 export const SkillSchema = z.object({
   id: z.string(),
-  shelf: z.enum(SKILL_SHELVES),
+  shelf: z.enum([...SKILL_SHELVES, LEGACY_SHELF]).transform((v): SkillShelf => (v === LEGACY_SHELF ? "window" : v)),
   title: z.string(),
   summary: z.string(),
   /** 같은 선반 안에서 정렬 순서(작을수록 앞) */

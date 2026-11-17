@@ -13,6 +13,8 @@ const Body = z.object({
     skills: z.record(z.string(), z.looseObject({ lastAt: z.number() })),
     cards: z.record(z.string(), z.looseObject({ lastAt: z.number() })),
     days: z.record(z.string(), z.record(z.string(), DayLog)),
+    notes: z.record(z.string(), z.looseObject({ id: z.string(), updatedAt: z.number() })).default({}),
+    mocks: z.record(z.string(), z.looseObject({ id: z.string(), updatedAt: z.number() })).default({}),
   }),
 });
 

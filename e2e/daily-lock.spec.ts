@@ -3,7 +3,7 @@ import path from "node:path";
 import { devices, expect, test, type Page } from "@playwright/test";
 import type { Card, SyntaxRef } from "../lib/content/types";
 import { maskAnswers } from "../lib/daily/srs";
-import { problem, set } from "./content";
+import { lockedSchemaIds, problem, set, sets } from "./content";
 
 const DIR = "content/cards";
 const cards: Card[] = readdirSync(DIR).flatMap((f) => (JSON.parse(readFileSync(path.join(DIR, f), "utf-8")) as { cards: Card[] }).cards).filter((c) => !c.extra);
@@ -52,14 +52,17 @@ const setGoal = async (page: Page, goal: string) => {
 };
 const syntaxTitle = new Map((JSON.parse(readFileSync("content/syntax/functions.json", "utf-8")) as SyntaxRef[]).map((s) => [s.id, s.title]));
 
-test("코스: 분류 순서와 잠긴 세트 표시", async ({ page }) => {
+test("코스: 분류 순서와 잠긴 세트 표시. 비공개에 잠기지 않은 세트가 섞여도 목록으로 보이고 잠긴 세트만 자물쇠", async ({ page }) => {
+  const archive = sets().filter((s) => s.category === "archive");
+  const locked = lockedSchemaIds();
   await page.goto("/practice");
   const cards = page.locator("button[aria-pressed] > b");
   await expect(cards).toHaveText(["기초 문법", "직무별 실무", "데이터 파이프라인", "쿼리 리뷰", "비공개"]);
   await expect(page.getByLabel("잠김")).toHaveCount(0);
   await cards.last().click();
-  await expect(page.getByLabel("잠김")).toHaveCount(3);
-  await expect(page.locator('a[href^="/sets/archive-"]')).toHaveCount(3);
+  await expect(page.getByLabel("잠김")).toHaveCount(archive.filter((s) => locked.has(s.schema)).length);
+  await expect(page.locator('a[href^="/sets/archive-"]')).toHaveCount(archive.length);
+  await expect(page.locator('a[href^="/problems/"]')).toHaveCount(0);
 });
 
 test("잠금: 비밀번호 전에는 문제가 보이지 않고, 틀린 비밀번호는 거절, 맞으면 세트와 문제가 열린다", async ({ page }) => {
