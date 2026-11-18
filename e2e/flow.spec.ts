@@ -331,6 +331,7 @@ test("결과 이상 찾기: 행 선택 채점", async ({ page }) => {
   const p = problem("ba-25-spot-fanout-shipping");
   await page.goto(`/problems/${p.id}`);
   await expect(page.getByText("결과 이상 찾기").first()).toBeVisible();
+  await expect(page.getByText(p.input!.title).first()).toBeVisible();
   const anomalies = p.spot!.anomalyRows;
   await page.getByRole("checkbox", { name: `${anomalies[0] + 1}번째 행 선택` }).check();
   await page.getByRole("button", { name: "채점" }).click();

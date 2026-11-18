@@ -73,6 +73,12 @@ export function SpotProblem({ problem, dialect, onDialectChange, status, mode, o
       <div className="min-h-[10rem] overflow-hidden rounded-2xl bg-code-bg ring-1 ring-line ring-inset">
         <SqlEditor value={sql} onChange={() => {}} dialect={dialect} readOnly />
       </div>
+      {problem.input && (
+        <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line ring-inset">
+          <p className="border-b border-line px-3.5 py-2.5 text-[12.5px] font-bold text-muted">{problem.input.title}</p>
+          <ResultGrid columns={problem.input.columns} rows={problem.input.rows} caption={problem.input.title} />
+        </div>
+      )}
       <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line ring-inset">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
           <p className="text-[12.5px] font-bold text-muted">쿼리 결과 {spot.rows.length}행 · 잘못된 행을 고르세요</p>
