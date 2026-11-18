@@ -5,7 +5,7 @@ import { problem, set } from "./content";
 import { unlock } from "./helpers";
 
 /** 문제마다 테이블이 다른 모의 시험: 문제를 넘기면 그 문제의 스키마로 바뀌고, 각 문제 정답이 통과한다 */
-const SET = "archive-mock-basic";
+const SETS = ["archive-mock-basic", "archive-mock-4"];
 const schemaTitle = (id: string) => (JSON.parse(readFileSync(`content/schemas/${id}.json`, "utf-8")) as SchemaDef).title;
 
 const setEditor = async (page: Page, sql: string) => {
@@ -15,7 +15,7 @@ const setEditor = async (page: Page, sql: string) => {
   await page.keyboard.insertText(sql);
 };
 
-test("모의 시험 기본: 문제마다 그 문제의 테이블로 실행되고, 모두 맞히면 결과에 전 문항 정답", async ({ page }) => {
+for (const SET of SETS) test(`${SET}: 문제마다 그 문제의 테이블로 실행되고, 모두 맞히면 결과에 전 문항 정답`, async ({ page }) => {
   test.setTimeout(300_000);
   const mock = set(SET);
   const problems = mock.problems.map((id) => problem(id));

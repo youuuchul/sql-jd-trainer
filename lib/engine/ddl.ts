@@ -19,7 +19,8 @@ const literal = (dialect: Dialect, v: Cell, type: ColumnType): string => {
 };
 
 export const tableDdl = (dialect: Dialect, table: SeedTable): string[] => {
-  const q = (id: string) => quoteId(dialect, id);
+  // PostgreSQL 은 따옴표 없는 이름을 소문자로 읽는다. 원문이 대문자 테이블(GAME_USERS)이어도 FROM GAME_USERS 로 쓰게 소문자로 만든다
+  const q = (id: string) => quoteId(dialect, dialect === "postgres" ? id.toLowerCase() : id);
   const cols = table.columns.map((c) => `${q(c.name)} ${TYPE_MAP[dialect][c.type]}`).join(", ");
   const stmts = [`DROP TABLE IF EXISTS ${q(table.name)}`, `CREATE TABLE ${q(table.name)} (${cols})`];
   if (table.rows.length) {
